@@ -134,101 +134,168 @@
                                 </div>
                             </div>
 
+
                             <div class="table-responsive">
                                 <table class="table table-dark table-hover align-middle mb-0">
+
                                     <thead>
                                         <tr class="small text-secondary text-nowrap">
-                                            <th class="ps-3">#</th>
-                                            <th>TOURNAMENT</th>
-                                            <th>ACCOUNT ID</th>
-                                            <th>GAME</th>
-                                            <th>MODE</th>
-                                            <th>MAP</th>
+                                            <th class="ps-3">RANK</th>
+                                            <th>TEAM</th>
+                                            <th>TEAM ID</th>
                                             <th class="text-center">MATCHES</th>
-                                            <th class="text-center">RESULTS</th>
-                                            <th>LAST SUBMITTED</th>
-                                            <th class="text-center pe-3">ACTION</th>
+                                            <th class="text-center">WINS</th>
+                                            <th class="text-center">KILLS</th>
+                                            <th class="text-center">KILL PTS</th>
+                                            <th class="text-center">PLACE PTS</th>
+                                            <th class="text-center pe-3">TOTAL PTS</th>
                                         </tr>
                                     </thead>
 
                                     <tbody>
-                                        @forelse($tournaments as $index => $tournament)
+                                        @forelse($teams as $index => $team)
                                             <tr>
                                                 <td class="ps-3 fw-bold">
-                                                    {{ $tournaments->firstItem() + $index }}
+                                                    {{ $teams->firstItem() + $index }}
                                                 </td>
 
                                                 <td>
                                                     <div class="fw-semibold text-white">
-                                                        {{ $tournament->title }}
+                                                        {{ $team->team_name }}
                                                     </div>
-                                                    <small class="text-secondary">
-                                                        {{ $tournament->organizer_name ?? 'Unknown Organizer' }}
-                                                    </small>
                                                 </td>
 
                                                 <td>
                                                     <span class="text-info">
-                                                        {{ $tournament->account_id }}
+                                                        {{ $team->team_account_id }}
                                                     </span>
-                                                </td>
-
-                                                <td>{{ $tournament->game }}</td>
-
-                                                <td>
-                                                    <span class="badge text-bg-secondary">
-                                                        {{ strtoupper($tournament->mode) }}
-                                                    </span>
-                                                </td>
-
-                                                <td>{{ $tournament->map_mode }}</td>
-
-                                                <td class="text-center">
-                                                    {{ number_format($tournament->matches_count) }}
                                                 </td>
 
                                                 <td class="text-center">
-                                                    <span class="badge text-bg-primary">
-                                                        {{ number_format($tournament->results_count) }}
-                                                    </span>
+                                                    {{ number_format($team->matches_count) }}
                                                 </td>
 
-                                                <td class="text-nowrap">
-                                                    {{ $tournament->last_result_at
-                                                        ? \Carbon\Carbon::parse($tournament->last_result_at)->format('d M Y, h:i A')
-                                                        : 'N/A' }}
+                                                <td class="text-center">
+                                                    {{ number_format($team->wins_count) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($team->total_kills) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($team->kill_points) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($team->placement_points) }}
                                                 </td>
 
                                                 <td class="text-center pe-3">
-                                                    <a href="{{ route('admin.tournaments.results.show', $tournament->account_id) }}"
-                                                        class="btn btn-sm btn-primary">
-                                                        <i class="bi bi-eye"></i> View
-                                                    </a>
+                                                    <span class="badge text-bg-primary">
+                                                        {{ number_format($team->total_points) }}
+                                                    </span>
+                                                </td>
+                                            </tr>
+
+                                        @empty
+                                            <tr>
+                                                <td colspan="9" class="text-center py-5">
+                                                    <div class="fs-1 mb-2">🏆</div>
+                                                    <h5 class="text-white">No Team Results Yet</h5>
+                                                    <p class="text-secondary mb-0">
+                                                        Team rankings will appear after results are published.
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+
+                                </table>
+                            </div>
+
+
+                            <div class="table-responsive">
+                                <table class="table table-dark table-hover align-middle mb-0">
+
+                                    <thead>
+                                        <tr class="small text-secondary text-nowrap">
+                                            <th class="ps-3">RANK</th>
+                                            <th>PLAYER</th>
+                                            <th>PLAYER ID</th>
+                                            <th>IN-GAME NAME</th>
+                                            <th class="text-center">MATCHES</th>
+                                            <th class="text-center">WINS</th>
+                                            <th class="text-center">KILLS</th>
+                                            <th class="text-center">KILL PTS</th>
+                                            <th class="text-center">PLACE PTS</th>
+                                            <th class="text-center pe-3">TOTAL PTS</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @forelse($players as $index => $player)
+                                            <tr>
+                                                <td class="ps-3 fw-bold">
+                                                    {{ $players->firstItem() + $index }}
+                                                </td>
+
+                                                <td>
+                                                    <div class="fw-semibold text-white">
+                                                        {{ $player->player_name }}
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <span class="text-info">
+                                                        {{ $player->player_account_id }}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    {{ $player->in_game_name ?? 'N/A' }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($player->matches_count) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($player->wins_count) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($player->total_kills) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($player->kill_points) }}
+                                                </td>
+
+                                                <td class="text-center">
+                                                    {{ number_format($player->placement_points) }}
+                                                </td>
+
+                                                <td class="text-center pe-3">
+                                                    <span class="badge text-bg-primary">
+                                                        {{ number_format($player->total_points) }}
+                                                    </span>
                                                 </td>
                                             </tr>
 
                                         @empty
                                             <tr>
                                                 <td colspan="10" class="text-center py-5">
-                                                    <div class="fs-1 mb-2">
-                                                        {{ $search !== '' ? '🔍' : '🏆' }}
-                                                    </div>
-
-                                                    <h5 class="text-white">
-                                                        {{ $search !== '' ? 'No Tournament Found' : 'No Submitted Results Yet' }}
-                                                    </h5>
-
+                                                    <div class="fs-1 mb-2">🎮</div>
+                                                    <h5 class="text-white">No Player Results Yet</h5>
                                                     <p class="text-secondary mb-0">
-                                                        @if ($search !== '')
-                                                            No tournament matched "{{ $search }}".
-                                                        @else
-                                                            Tournaments will appear here after results are submitted.
-                                                        @endif
+                                                        Player rankings will appear after results are published.
                                                     </p>
                                                 </td>
                                             </tr>
                                         @endforelse
                                     </tbody>
+
                                 </table>
                             </div>
 
