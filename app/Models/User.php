@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Models\Wallet;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -59,20 +61,16 @@ class User extends Authenticatable
         ];
     }
 
-    public function payments(): HasMany
+    public function teams()
     {
-        return $this->hasMany(
-            Payment::class,
-            'user_id'
-        );
+        return $this->belongsToMany(Team::class, 'team_user')
+            ->withPivot('role')
+            ->withTimestamps();
     }
 
-    public function userSubscriptions(): HasMany
+    public function captainedTeams(): HasMany
     {
-        return $this->hasMany(
-            UserSubscription::class,
-            'user_id'
-        );
+        return $this->hasMany(Team::class, 'captain_id');
     }
 
     // account id create function
@@ -87,28 +85,24 @@ class User extends Authenticatable
             $user->account_id = $accountId;
         });
     }
-
-
+    
     // Organizations Owned by User
     public function ownedOrganizations(): BelongsToMany
     {
         return $this->organizations()
             ->wherePivot('role', 'owner');
     }
+
     public function tournaments(): HasMany
     {
-        return $this->hasMany(Tournament::class, 'user_id', 'id');
+        return $this->hasMany(Tournament::class, 'user_id');
     }
 
-    public function teams(): BelongsToMany
+    /**
+     * User wallet relationship.
+     */
+    public function wallet(): HasOne
     {
-        return $this->belongsToMany(Team::class, 'team_user')
-            ->withPivot(['id', 'role'])
-            ->withTimestamps();
-    }
-
-    public function captainedTeams(): HasMany
-    {
-        return $this->hasMany(Team::class, 'captain_id');
+        return $this->hasOne(Wallet::class);
     }
 }

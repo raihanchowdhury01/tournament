@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\User;
 
 class Tournament extends Model
 {
@@ -12,13 +15,11 @@ class Tournament extends Model
      * Fields that can be mass assigned.
      */
     protected $fillable = [
-        'user_id',
         'title',
         'slug',
         'game',
         'mode',
-        'map_mode',
-        'total_match',
+        'map',
         'entry_fee',
         'prize_pool',
         'max_slots',
@@ -93,31 +94,18 @@ class Tournament extends Model
         );
     }
 
-    public function scopeVisibleOnWebsite($query)
-    {
-        return $query->where('start_at', '>', now()->subHours(24));
-    }
-
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function scopeVisibleOnWebsite(Builder $query): Builder
+    {
+        return $query->where('visible_on_website', true);
+    }
+
     public function roomDetail(): HasOne
     {
-        return $this->hasOne(
-            TournamentRoomDetail::class,
-            'tournament_id'
-        );
-    }
-
-    public function matchResults(): HasMany
-    {
-        return $this->hasMany(MatchResult::class);
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'account_id';
+        return $this->hasOne(TournamentRoomDetail::class, 'tournament_id');
     }
 }

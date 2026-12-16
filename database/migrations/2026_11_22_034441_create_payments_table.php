@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('team_id')->nullable()->constrained('teams')->nullOnDelete();
             $table->foreignId('subscription_plan_id')->nullable()->constrained('subscription_plans')->restrictOnDelete();
             $table->foreignId('tournament_id')->nullable()->constrained('tournaments')->nullOnDelete();
+            $table->string('payment_type')->default('tournament_registration');
             $table->boolean('slot_reserved')->default(false);
             $table->string('registration_status')->nullable();
             $table->decimal('amount', 10, 2);
@@ -26,9 +27,14 @@ return new class extends Migration
             $table->string('merchant_invoice_number')->nullable()->unique();
             $table->string('status')->default('pending');
             $table->timestamp('paid_at')->nullable();
+            $table->timestamp('wallet_credited_at')->nullable();
             $table->json('gateway_response')->nullable();
             $table->string('payer_account')->nullable();
             $table->string('payer_name')->nullable();
+            
+
+            // Prevent duplicate wallet credit
+            
 
             $table->timestamps();
         });

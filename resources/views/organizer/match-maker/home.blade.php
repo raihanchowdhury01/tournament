@@ -1,82 +1,215 @@
 @extends('user.master')
 
-@section('title', 'Admin Dashboard')
+@section('title', 'Organizer Dashboard')
 @section('page-heading', 'Dashboard')
 
 @section('content')
 
-    <div class="dashboard container">
+    <div class="container-fluid bg-black text-white py-3 py-md-4">
 
-        {{-- Welcome Section --}}
-        <div class="dashboard-welcome">
-            <div>
-                <h1>Welcome Back, {{ auth()->user()->name ?? 'Admin' }} 👋</h1>
-                <p>Manage your esports tournaments, players, matches and results.</p>
+        {{-- Welcome Banner --}}
+        <div class="card border border-secondary bg-dark rounded-4 mb-4 overflow-hidden">
+            <div class="card-body p-3 p-md-4">
+                <div class="row align-items-center g-3">
+
+                    <div class="col-12 col-lg-8">
+                        <span class="badge bg-primary bg-opacity-25 text-info mb-3">
+                            <i class="bi bi-shield-check me-1"></i>
+                            ORGANIZER CONTROL CENTER
+                        </span>
+
+                        <h3 class="fw-bold mb-2">
+                            Welcome back, {{ $user->name ?? 'Organizer' }} 👋
+                        </h3>
+
+                        <p class="text-secondary mb-0 small">
+                            Manage your tournaments, players, teams, payments and match results.
+                        </p>
+                    </div>
+
+                    <div class="col-12 col-lg-4">
+                        <div class="d-grid gap-2 d-sm-flex justify-content-lg-end">
+
+                            <a href="{{ route('admin.create.page') }}" class="btn btn-primary fw-semibold">
+                                <i class="bi bi-plus-circle me-1"></i>
+                                Create Tournament
+                            </a>
+
+                            <a href="{{ route('tournament.index') }}" class="btn btn-outline-light">
+                                <i class="bi bi-key-fill me-1"></i>
+                                Rooms
+                            </a>
+
+                        </div>
+                    </div>
+
+                </div>
             </div>
-
-            <a href="{{ route('admin.create.page') }}" class="btn-primary">
-                + Create Tournament
-            </a>
-            <a href="{{ route('tournament.index') }}" class="btn-primary">
-                + Create Tournament Room Passwords
-            </a>
         </div>
 
 
-        {{-- Statistics --}}
-        <div class="stats-grid">
+        {{-- Dashboard Statistics --}}
+        <div class="container mb-3">
+            <h5 class="fw-bold mb-1">
+                <i class="bi bi-speedometer2 text-primary me-2"></i>
+                Dashboard Overview
+            </h5>
 
-            <div class="stat-card purple">
-                <div class="stat-icon">🏆</div>
-                <div>
-                    <p>Total Tournaments</p>
-                    <h2>{{ $stats['tournaments'] ?? 100 }}+</h2>
-                    <span>All tournaments</span>
+            <p class="text-secondary small mb-0">
+                Your tournament performance at a glance.
+            </p>
+        </div>
+
+        <div class="row g-2 g-md-3 mb-4">
+
+            {{-- Tournaments --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-trophy-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Tournaments</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1">
+                            {{ $stats['tournaments'] ?? 0 }}
+                        </h4>
+
+                        <small class="text-secondary">Created by you</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="stat-card blue">
-                <div class="stat-icon">📝</div>
-                <div>
-                    <p>Total Registrations</p>
-                    <h2>{{ $stats['registrations'] ?? 1000 }}+</h2>
-                    <span>Registered entries</span>
+            {{-- Registrations --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-info bg-opacity-25 text-info d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-clipboard-check-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Registrations</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1">
+                            {{ $stats['registrations'] ?? 0 }}
+                        </h4>
+
+                        <small class="text-secondary">Total registrations</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="stat-card green">
-                <div class="stat-icon">👥</div>
-                <div>
-                    <p>Total Players</p>
-                    <h2>{{ $stats['players'] ?? 500 }}+</h2>
-                    <span>Registered players</span>
+            {{-- Players --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-success bg-opacity-25 text-success d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-people-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Players</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1">
+                            {{ $stats['players'] ?? 0 }}
+                        </h4>
+
+                        <small class="text-secondary">Unique players</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="stat-card orange">
-                <div class="stat-icon">⚔️</div>
-                <div>
-                    <p>Total Teams</p>
-                    <h2>{{ $stats['teams'] ?? 100 }}+</h2>
-                    <span>Registered teams</span>
+            {{-- Teams --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-warning bg-opacity-25 text-warning d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-shield-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Teams</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1">
+                            {{ $stats['teams'] ?? 0 }}
+                        </h4>
+
+                        <small class="text-secondary">Registered teams</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="stat-card cyan">
-                <div class="stat-icon">⏳</div>
-                <div>
-                    <p>Progress Payment</p>
-                    <h2>{{ $stats['progress'] ?? 5000 }}+</h2>
-                    <span>Need your attention</span>
+            {{-- Pending Payments --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-info bg-opacity-25 text-info d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-hourglass-split fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Pending Payments</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1 text-break">
+                            ৳{{ number_format($stats['pending_payments'] ?? 0, 2) }}
+                        </h4>
+
+                        <small class="text-secondary">
+                            Payments awaiting for approval
+                        </small>
+
+                        <small class="text-secondary">Awaiting attention</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="stat-card pink">
-                <div class="stat-icon">💰</div>
-                <div>
-                    <p>Total Earning</p>
-                    <h2>৳{{ number_format($stats['revenue'] ?? 3000, 2) }}+</h2>
-                    <span>Collected entry fees</span>
+            {{-- Earnings --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-success bg-opacity-25 text-success d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-wallet-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Total Earnings</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1 text-break">
+                            ৳{{ number_format($stats['revenue'] ?? 0, 2) }}
+                        </h4>
+
+                        <small class="text-secondary">Completed payments</small>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Published Results --}}
+            <div class="col-6 col-xl-3">
+                <div class="card h-100 bg-dark border-secondary rounded-3">
+                    <div class="card-body p-2 p-md-3">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <div
+                                class="rounded-3 bg-danger bg-opacity-25 text-danger d-flex align-items-center justify-content-center flex-shrink-0">
+                                <i class="bi bi-bar-chart-fill fs-5 p-2"></i>
+                            </div>
+                            <span class="text-secondary small fw-semibold">Published Results</span>
+                        </div>
+
+                        <h4 class="fw-bold text-white mb-1">
+                            {{ $stats['results'] ?? 0 }}
+                        </h4>
+
+                        <small class="text-secondary">Approved results</small>
+                    </div>
                 </div>
             </div>
 
@@ -84,276 +217,415 @@
 
 
         {{-- Quick Actions --}}
-        <div class="dashboard-section">
+        <div class="card bg-dark border-secondary rounded-4 mb-4">
+            <div class="card-body p-3 p-md-4">
 
-            <div class="section-heading">
-                <div>
-                    <h2>Quick Actions</h2>
-                    <p>Quickly access important management features.</p>
+                <div class="mb-3">
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi bi-lightning-charge-fill text-warning me-2"></i>
+                        Quick Actions
+                    </h5>
+
+                    <p class="text-secondary small mb-0">
+                        Quickly access your management features.
+                    </p>
                 </div>
-            </div>
 
-            <div class="quick-actions">
+                <div class="row g-2 g-md-3">
 
-                <a href="{{ route('admin.create.page') }}" class="quick-action">
-                    <span>🏆</span>
-                    <strong>Create Tournament</strong>
-                    <small>Organize a new tournament</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ route('admin.create.page') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-primary bg-opacity-25 text-primary d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-trophy fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Create Tournament</h6>
+                                <p class="text-secondary small mb-0">Organize a new tournament</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ url('/admin/registrations') }}" class="quick-action">
-                    <span>📋</span>
-                    <strong>Registrations</strong>
-                    <small>Manage player applications</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ url('/admin/registrations') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-info bg-opacity-25 text-info d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-clipboard-check fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Registrations</h6>
+                                <p class="text-secondary small mb-0">Manage player applications</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ url('/admin/matches') }}" class="quick-action">
-                    <span>🎮</span>
-                    <strong>Manage Matches</strong>
-                    <small>Schedule and manage matches</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ url('/admin/matches') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-success bg-opacity-25 text-success d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-controller fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Manage Matches</h6>
+                                <p class="text-secondary small mb-0">Schedule tournament matches</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ url('/admin/teams') }}" class="quick-action">
-                    <span>👥</span>
-                    <strong>Manage Teams</strong>
-                    <small>View registered teams</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ url('/admin/teams') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-warning bg-opacity-25 text-warning d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-people fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Manage Teams</h6>
+                                <p class="text-secondary small mb-0">View registered teams</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ url('/admin/players') }}" class="quick-action">
-                    <span>🧑‍💻</span>
-                    <strong>Manage Players</strong>
-                    <small>View player information</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="" class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-info bg-opacity-25 text-info d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-person-badge fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Manage Players</h6>
+                                <p class="text-secondary small mb-0">View player information</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ url('/admin/payments') }}" class="quick-action">
-                    <span>💳</span>
-                    <strong>Payments</strong>
-                    <small>Verify payment transactions</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ url('/admin/payments') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-success bg-opacity-25 text-success d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-credit-card fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Payments</h6>
+                                <p class="text-secondary small mb-0">Monitor transactions</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ route('match.manage') }}" class="quick-action">
-                    <span>🥇</span>
-                    <strong>Match Results</strong>
-                    <small>Publish match results</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ route('tournament.ranking', $tournament->account_id) }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-danger bg-opacity-25 text-danger d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-award fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Match Results</h6>
+                                <p class="text-secondary small mb-0">Submit and publish results</p>
+                            </div>
+                        </a>
+                    </div>
 
-                <a href="{{ route('match.manage') }}" class="quick-action">
-                    <span>📊</span>
-                    <strong>Leaderboard</strong>
-                    <small>Manage player rankings</small>
-                </a>
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <a href="{{ url('/admin/leaderboard') }}"
+                            class="card bg-black border-secondary h-100 text-decoration-none">
+                            <div class="card-body p-3">
+                                <div class="rounded-3 bg-primary bg-opacity-25 text-primary d-inline-flex p-2 mb-3">
+                                    <i class="bi bi-bar-chart fs-5"></i>
+                                </div>
+                                <h6 class="text-white fw-bold small mb-1">Leaderboard</h6>
+                                <p class="text-secondary small mb-0">Monitor player rankings</p>
+                            </div>
+                        </a>
+                    </div>
 
+                </div>
             </div>
         </div>
 
 
         {{-- Tournament Management --}}
-        <div class="dashboard-section">
+        <div class="card bg-dark border-secondary rounded-4 mb-4">
+            <div class="card-body p-3 p-md-4">
 
-            <div class="section-heading">
-                <div>
-                    <h2>Tournament Management</h2>
-                    <p>Monitor and manage your latest tournaments.</p>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1">
+                            <i class="bi bi-trophy-fill text-warning me-2"></i>
+                            Tournament Management
+                        </h5>
+
+                        <p class="text-secondary small mb-0">
+                            Manage tournaments created by you.
+                        </p>
+                    </div>
+
+                    <a href="{{ url('/admin/tournaments') }}" class="btn btn-sm btn-outline-primary">
+                        View All
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
                 </div>
 
-                <a href="{{ url('/admin/tournaments') }}" class="view-all">
-                    View All →
-                </a>
-            </div>
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
 
-            <div class="table-wrapper">
+                        <thead>
+                            <tr class="text-secondary small text-nowrap">
+                                <th>Tournament</th>
+                                <th>Mode</th>
+                                <th>Entry Fee</th>
+                                <th>Prize Pool</th>
+                                <th>Slots</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
 
-                <table class="dashboard-table">
+                        <tbody>
 
-                    <thead>
-                        <tr>
-                            <th>Tournament</th>
-                            <th>Mode</th>
-                            <th>Entry Fee</th>
-                            <th>Prize Pool</th>
-                            <th>Slots</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        @forelse($tournaments as $tournament)
-                            <tr>
-
-                                <td>
-                                    <strong>{{ $tournament->title }}</strong>
-                                    <small>
-                                        {{ $tournament->created_at?->format('d M Y') }}
-                                    </small>
-                                </td>
-
-                                <td>
-                                    {{ ucfirst($tournament->mode) }}
-                                </td>
-
-                                <td>
-                                    ৳{{ number_format($tournament->entry_fee, 2) }}
-                                </td>
-
-                                <td>
-                                    ৳{{ number_format($tournament->prize_pool, 2) }}
-                                </td>
-
-                                <td>
-                                    <div class="slot-info">
-                                        <strong>
-                                            {{ $tournament->filled_slots }}/{{ $tournament->max_slots }}
-                                        </strong>
-
-                                        <div class="slot-progress">
-                                            <div
-                                                style="width: {{ $tournament->max_slots > 0 ? min(100, ($tournament->filled_slots / $tournament->max_slots) * 100) : 0 }}%">
-                                            </div>
+                            @forelse($tournaments as $tournament)
+                                <tr>
+                                    <td class="text-nowrap">
+                                        <div class="fw-semibold text-white">
+                                            {{ $tournament->title ?? 'Missing name' }}
                                         </div>
-                                    </div>
-                                </td>
 
-                                <td>
-                                    <span class="status-badge status-{{ strtolower($tournament->status) }}">
-                                        {{ ucfirst($tournament->status) }}
-                                    </span>
-                                </td>
+                                        <small class="text-secondary">
+                                            <i class="bi bi-calendar3 me-1"></i>
+                                            {{ $tournament->created_at?->format('d M Y') ?? 'N/A' }}
+                                        </small>
+                                    </td>
 
-                                <td>
-                                <td>
-                                    <div class="table-actions">
+                                    <td>
+                                        <span class="badge bg-primary bg-opacity-25 text-info">
+                                            {{ ucfirst($tournament->mode ?? 'N/A') }}
+                                        </span>
+                                    </td>
 
-                                        {{-- View Tournament --}}
-                                        {{-- <a href="{{ route('tournament.page') }}" class="action-view">
-                                            <i class="bi bi-eye"></i>
-                                            View
-                                        </a> --}}
+                                    <td class="text-nowrap">
+                                        ৳{{ number_format((float) ($tournament->entry_fee ?? 0), 2) }}
+                                    </td>
 
-                                        {{-- Edit Tournament --}}
-                                        <a href="{{ route('admin.change', ['account_id' => $tournament->account_id]) }}" class="action-edit">
+                                    <td class="text-nowrap text-success fw-semibold">
+                                        ৳{{ number_format((float) ($tournament->prize_pool ?? 0), 2) }}
+                                    </td>
+
+                                    <td class="text-nowrap">
+                                        {{ $tournament->filled_slots ?? 0 }}/{{ $tournament->max_slots ?? 0 }}
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-secondary bg-opacity-25 text-light">
+                                            {{ ucfirst($tournament->status ?? 'draft') }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <a href="{{ route('admin.change', ['account_id' => $tournament->account_id]) }}"
+                                            class="btn btn-sm btn-outline-primary text-nowrap">
                                             <i class="bi bi-pencil-square"></i>
                                             Edit
                                         </a>
-
-                                        {{-- Check-in Monitor --}}
-                                        <a href=""
-                                            class="btn btn-sm btn-info">
-                                            <i class="bi bi-people"></i>
-                                            Check-in
+                                        <a href="{{ route('tournament.ranking', $tournament->account_id) }}"
+                                            class="btn btn-sm btn-outline-warning text-nowrap">
+                                            <i class="bi bi-pencil-square"></i>
+                                            Edit
                                         </a>
-                                        {{-- <a href="{{ route('admin.tournaments.check-ins', $tournament) }}"
-                                            class="btn btn-sm btn-info">
-                                            <i class="bi bi-people"></i>
-                                            Check-in
-                                        </a> --}}
+                                    </td>
+                                </tr>
 
-                                        {{-- Delete Tournament --}}
-                                        <form action="" method="POST"
-                                            onsubmit="return confirm('Are you sure you want to delete this tournament?')">
+                            @empty
 
-                                            @csrf
-                                            @method('DELETE')
+                                <tr>
+                                    <td colspan="7" class="text-center py-5">
+                                        <i class="bi bi-trophy fs-1 text-secondary d-block mb-3"></i>
 
-                                            <button type="submit" class="action-delete">
-                                                <i class="bi bi-trash"></i>
-                                                Delete
-                                            </button>
+                                        <h6 class="text-white">
+                                            No tournaments found
+                                        </h6>
 
-                                        </form>
-                                    </div>
-                                </td>
-                                </td>
+                                        <p class="text-secondary small">
+                                            Start by creating your first tournament.
+                                        </p>
 
-                            </tr>
+                                        <a href="{{ route('admin.create.page') }}" class="btn btn-primary btn-sm">
+                                            <i class="bi bi-plus-circle me-1"></i>
+                                            Create Tournament
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforelse
 
-                        @empty
+                        </tbody>
+                    </table>
+                </div>
 
-                            <tr>
-                                <td colspan="7" class="empty-state">
-                                    No tournaments found.
-                                    <a href="{{ url('/admin/tournaments/create') }}">
-                                        Create your first tournament.
-                                    </a>
-                                </td>
-                            </tr>
-                        @endforelse
+                {{-- Pagination --}}
+                @if ($tournaments->hasPages())
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mt-3">
 
-                    </tbody>
+                        <small class="text-secondary">
+                            Showing {{ $tournaments->firstItem() }}
+                            to {{ $tournaments->lastItem() }}
+                            of {{ $tournaments->total() }} tournaments
+                        </small>
 
-                </table>
+                        <div>
+                            {{ $tournaments->onEachSide(1)->links('pagination::bootstrap-5') }}
+                        </div>
+
+                    </div>
+                @endif
 
             </div>
-            <div class="d-flex justify-content-center mt-4">
-                {{ $tournaments->onEachSide(1)->links('pagination::bootstrap-5') }}
-            </div>
-
         </div>
 
 
-        {{-- Management Modules --}}
-        <div class="dashboard-section">
+        {{-- Platform Management --}}
+        <div class="card bg-dark border-secondary rounded-4 mb-4">
+            <div class="card-body p-3 p-md-4">
 
-            <div class="section-heading">
-                <div>
-                    <h2>System Management</h2>
-                    <p>Manage the complete esports platform environment.</p>
+                <div class="mb-3">
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi bi-gear-fill text-primary me-2"></i>
+                        Platform Management
+                    </h5>
+
+                    <p class="text-secondary small mb-0">
+                        Manage your tournament environment.
+                    </p>
+                </div>
+
+                <div class="row g-2 g-md-3">
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/map_modes') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-map fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Game Map Management</h6>
+                                <p class="text-secondary small mb-0">
+                                    Manage Bermuda, Purgatory and other maps.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/rooms') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-shield-lock fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Room Management</h6>
+                                <p class="text-secondary small mb-0">
+                                    Manage room IDs and passwords.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/payments') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-cash-stack fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Payment Management</h6>
+                                <p class="text-secondary small mb-0">
+                                    Manage entry fees and transactions.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/prizes') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-gift fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Prize Distribution</h6>
+                                <p class="text-secondary small mb-0">
+                                    Manage tournament prize distributions.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/leaderboard') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-bar-chart-line fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Leaderboard</h6>
+                                <p class="text-secondary small mb-0">
+                                    Manage player rankings and points.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <a href="{{ url('/admin/settings') }}"
+                            class="d-flex align-items-center gap-3 p-3 bg-black border border-secondary rounded-3 text-decoration-none h-100">
+
+                            <div
+                                class="rounded-3 bg-primary bg-opacity-25 text-primary d-flex align-items-center justify-content-center flex-shrink-0 p-2">
+                                <i class="bi bi-gear fs-5"></i>
+                            </div>
+
+                            <div class="overflow-hidden">
+                                <h6 class="text-white fw-bold small mb-1">Website Settings</h6>
+                                <p class="text-secondary small mb-0">
+                                    Configure website settings.
+                                </p>
+                            </div>
+
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </a>
+                    </div>
+
                 </div>
             </div>
+        </div>
 
-            <div class="management-grid">
 
-                <a href="{{ url('/admin/map_modes') }}" class="management-card">
-                    <span>🗺️</span>
-                    <div>
-                        <strong>Game map_modes</strong>
-                        <small>Manage Bermuda, Purgatory, Kalahari and other map_modes.</small>
-                    </div>
-                </a>
-
-                <a href="{{ url('/admin/rooms') }}" class="management-card">
-                    <span>🔐</span>
-                    <div>
-                        <strong>Room Management</strong>
-                        <small>Manage room IDs and passwords securely.</small>
-                    </div>
-                </a>
-
-                <a href="{{ url('/admin/payments') }}" class="management-card">
-                    <span>💵</span>
-                    <div>
-                        <strong>Payment Management</strong>
-                        <small>Manage entry fees and payment verification.</small>
-                    </div>
-                </a>
-
-                <a href="{{ url('/admin/prizes') }}" class="management-card">
-                    <span>🎁</span>
-                    <div>
-                        <strong>Prize Distribution</strong>
-                        <small>Manage tournament prize distributions.</small>
-                    </div>
-                </a>
-
-                <a href="{{ url('/admin/leaderboard') }}" class="management-card">
-                    <span>📈</span>
-                    <div>
-                        <strong>Leaderboard</strong>
-                        <small>Manage rankings, kills and placement points.</small>
-                    </div>
-                </a>
-
-                <a href="{{ url('/admin/settings') }}" class="management-card">
-                    <span>⚙️</span>
-                    <div>
-                        <strong>Website Settings</strong>
-                        <small>Configure website and tournament settings.</small>
-                    </div>
-                </a>
-
-            </div>
-
+        {{-- Footer --}}
+        <div class="text-center py-3">
+            <small class="text-secondary">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                Organizer Control Panel · RFF Tournament
+            </small>
         </div>
 
     </div>

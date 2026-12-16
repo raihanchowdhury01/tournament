@@ -24,9 +24,16 @@ return new class extends Migration
             $table->string('mode');
             $table->string('map_mode')->nullable();
             $table->integer('total_match')->default(1);
+
             // Financial Information
             $table->decimal('entry_fee', 10, 2)->default(0);
             $table->decimal('prize_pool', 12, 2)->default(0);
+
+            // Prize Distribution
+            $table->decimal('winner_prize', 12, 2)->default(0);
+            $table->decimal('second_prize', 12, 2)->default(0);
+            $table->decimal('third_prize', 12, 2)->default(0);
+            $table->decimal('per_kill_prize', 12, 2)->default(0);
 
             // Slot Information
             $table->unsignedInteger('max_slots');
@@ -50,6 +57,7 @@ return new class extends Migration
             $table->index('mode');
             $table->dateTime('check_in_opens_at')->nullable();
             $table->dateTime('check_in_closes_at')->nullable();
+            $table->boolean('visible_on_website')->default(true);
             $table->timestamps();
         });
     }

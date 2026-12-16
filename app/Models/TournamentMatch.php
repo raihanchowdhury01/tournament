@@ -11,26 +11,23 @@ class TournamentMatch extends Model
 {
     protected $fillable = [
         'tournament_id',
-        'created_by',
         'match_number',
         'round',
-        'map_mode',
-        'status',
+        'map',
         'scheduled_at',
-        'started_at',
-        'completed_at',
         'room_id',
         'room_password',
         'room_published_at',
+        'status',
+        'created_by',
     ];
 
     protected function casts(): array
     {
         return [
             'scheduled_at' => 'datetime',
-            'started_at' => 'datetime',
-            'completed_at' => 'datetime',
             'room_published_at' => 'datetime',
+            'room_password' => 'encrypted',
         ];
     }
 

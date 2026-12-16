@@ -878,7 +878,7 @@ class BkashTokenizePaymentController extends Controller
             */
 
                 $lockedPayment->update([
-                    'registration_status' => 'pending',
+                    'registration_status' => 'approved',
                     'slot_reserved' => false,
                 ]);
 

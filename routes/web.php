@@ -6,9 +6,11 @@ use App\Http\Controllers\Admin\AdminTournamentController;
 use App\Http\Controllers\BkashTokenizePaymentController;
 use App\Http\Controllers\Organizer\MatchResultController;
 use App\Http\Controllers\Organizer\TournamentController;
+use App\Http\Controllers\Organizer\TournamentRankingController;
 use App\Http\Controllers\Organizer\TournamentRoomController;
 use App\Http\Controllers\OrganizerController;
 use App\Http\Controllers\Player\PlayerLeaderboardController;
+use App\Http\Controllers\Player\WalletController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TeamController;
@@ -204,9 +206,7 @@ Route::prefix('tournament')->middleware(['auth', 'admin'])->group(function () {
         | Match Result Management
         |--------------------------------------------------------------------------
         */
-Route::prefix('organizer')
-    ->name('organizer.')
-    ->middleware(['auth', 'admin'])
+Route::prefix('organizer')->name('organizer.')->middleware(['auth', 'admin'])
     ->group(function () {
         Route::get(
             '/results',
@@ -230,8 +230,28 @@ Route::prefix('organizer')
             '/tournaments/{tournament:account_id}/results',
             [MatchResultController::class, 'store']
         )->name('results.store');
+
+        // Player Payment Mthod create route
+        });
+
+
+// Player Wallet Routes
+Route::middleware(['auth'])
+    ->prefix('player/wallet')
+    ->name('player.wallet.')
+    ->group(function () {
+
+        Route::get('/', [WalletController::class, 'index'])
+            ->name('index');
+
+        Route::get('/transaction/{transactionId}', [
+            WalletController::class,
+            'show'
+        ])->name('show');
+
     });
 
+        
 Route::prefix('subscription')->middleware('auth')->group(function () {
 
     Route::get('/organizer/application', [OrganizerController::class, 'organizerVerify'])->name('organizer.application');

@@ -11,21 +11,14 @@ class Team extends Model
 {
     protected $fillable = [
         'name',
-        'account_id',
-        'created_by',
         'slug',
         'game',
-        'mode',
         'logo',
         'captain_id',
+        'created_by',
         'member_limit',
         'status',
     ];
-
-    public function captain(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'captain_id');
-    }
 
     public function members()
     {
@@ -34,11 +27,17 @@ class Team extends Model
             ->withTimestamps();
     }
 
-    public function registrations(): HasMany
+    public function captain(): BelongsTo
     {
-        return $this->hasMany(
-            TournamentRegistration::class,
-            'team_id'
-        );
+        return $this->belongsTo(User::class, 'captain_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+    public function tournamentRegistrations(): HasMany
+    {
+        return $this->hasMany(TournamentRegistration::class);
     }
 }

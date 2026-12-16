@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TournamentRegistration extends Model
 {
@@ -39,7 +38,7 @@ class TournamentRegistration extends Model
         return $this->belongsTo(Tournament::class);
     }
 
-    public function team()
+    public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
@@ -55,28 +54,11 @@ class TournamentRegistration extends Model
     }
 
     // match result
-    public function matchResult(): HasOne
+    public function matchResults(): HasMany
     {
-        return $this->hasOne(
+        return $this->hasMany(
             MatchResult::class,
-            'tournament_registration_id',
-            'id'
+            'tournament_registration_id'
         );
-    }
-
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
-    public function players()
-    {
-        return $this->belongsToMany(
-            User::class,
-            'tournament_registration_players',
-            'tournament_registration_id',
-            'user_id'
-        )
-            ->withPivot('team_id')
-            ->withTimestamps();
     }
 }

@@ -72,56 +72,87 @@ class TournamentController extends Controller
         $totalEarnings = Payment::where('status', 'completed')
             ->whereNotNull('tournament_id')
             ->sum(DB::raw('amount * 0.10'));
-
+        $isEdit = false;
         return view('organizer.tournaments.create', compact(
             'totalTournaments',
             'totalPlayers',
             'totalPrizePool',
             'totalEarnings',
+            'isEdit',
         ));
     }
 
-    public function store(Request $request)
+
+
+    private function validateTournamentData(Request $request)
     {
-        // 1. Validation rules
         $rules = [
             'title' => 'required|string|max:255',
             'game' => 'nullable|string|max:255',
-            'mode' => 'required|in:Solo,Duo,Squad',
-            'map_mode' => 'nullable|in:Bermuda,Purgatory,Kalahari,NeXTerra,Solara,Alpine,Bermuda Remastered,Random',
 
+            'mode' => 'required|in:Solo,Duo,Squad',
+
+            'map_mode' => [
+                'nullable',
+                'in:Bermuda,Purgatory,Kalahari,NeXTerra,Solara,Alpine,Bermuda Remastered,Random'
+            ],
+
+            'total_match' => 'required|integer|min:1',
+
+            // Financial Information
             'entry_fee' => 'required|numeric|min:0',
             'prize_pool' => 'required|numeric|min:0',
+
+            // Prize Distribution
+            'winner_prize' => 'required|numeric|min:0',
+            'second_prize' => 'nullable|numeric|min:0',
+            'third_prize' => 'nullable|numeric|min:0',
+            'per_kill_prize' => 'nullable|numeric|min:0',
+
+            // Slots
             'max_slots' => 'required|integer|min:1',
 
+            // Schedule
             'start_at' => 'nullable|date',
             'registration_deadline' => 'nullable|date',
             'check_in_opens_at' => 'nullable|date',
             'check_in_closes_at' => 'nullable|date',
 
+            // Status
+            'status' => 'required|in:draft,upcoming,ongoing,completed,cancelled,weekend',
+
+            // Additional Information
             'description' => 'nullable|string',
             'rules' => 'nullable|string',
-            'status' => 'required|in:draft,upcoming,ongoing,completed,cancelled,weekend',
         ];
 
-        // 2. Create validator
         $validator = Validator::make($request->all(), $rules);
 
-        // 3. Custom date validation
         $validator->after(function ($validator) use ($request) {
 
+            // Stop custom validation if basic validation fails
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
+            /*
+        |--------------------------------------------------------------------------
+        | 1. Date Validation
+        |--------------------------------------------------------------------------
+        */
+
             $startAt = $request->start_at;
             $deadline = $request->registration_deadline;
+
             $checkInOpen = $request->check_in_opens_at;
             $checkInClose = $request->check_in_closes_at;
 
             // Registration deadline must be before tournament start
             if ($deadline && $startAt) {
-                if (Carbon::parse($deadline)->greaterThanOrEqualTo(Carbon::parse($startAt))) {
+                if (
+                    Carbon::parse($deadline)
+                    ->greaterThanOrEqualTo(Carbon::parse($startAt))
+                ) {
                     $validator->errors()->add(
                         'registration_deadline',
                         'Registration deadline must be before tournament start.'
@@ -129,9 +160,12 @@ class TournamentController extends Controller
                 }
             }
 
-            // Check-in opening must be before check-in closing
+            // Check-in opening must be before closing
             if ($checkInOpen && $checkInClose) {
-                if (Carbon::parse($checkInOpen)->greaterThanOrEqualTo(Carbon::parse($checkInClose))) {
+                if (
+                    Carbon::parse($checkInOpen)
+                    ->greaterThanOrEqualTo(Carbon::parse($checkInClose))
+                ) {
                     $validator->errors()->add(
                         'check_in_closes_at',
                         'Check-in closing time must be after opening time.'
@@ -141,7 +175,10 @@ class TournamentController extends Controller
 
             // Check-in must close before tournament starts
             if ($checkInClose && $startAt) {
-                if (Carbon::parse($checkInClose)->greaterThanOrEqualTo(Carbon::parse($startAt))) {
+                if (
+                    Carbon::parse($checkInClose)
+                    ->greaterThanOrEqualTo(Carbon::parse($startAt))
+                ) {
                     $validator->errors()->add(
                         'check_in_closes_at',
                         'Check-in must close before tournament starts.'
@@ -151,68 +188,205 @@ class TournamentController extends Controller
 
             // Registration must close before check-in opens
             if ($deadline && $checkInOpen) {
-                if (Carbon::parse($deadline)->greaterThan(Carbon::parse($checkInOpen))) {
+                if (
+                    Carbon::parse($deadline)
+                    ->greaterThan(Carbon::parse($checkInOpen))
+                ) {
                     $validator->errors()->add(
                         'check_in_opens_at',
                         'Check-in cannot open before registration closes.'
                     );
                 }
             }
+
+            /*
+        |--------------------------------------------------------------------------
+        | 2. Prize Pool Distribution Validation
+        |--------------------------------------------------------------------------
+        |
+        | Maximum Kill Reserve = Per Kill Prize × Maximum Slots
+        |
+        | Total Distribution =
+        | Winner + Second + Third + Maximum Kill Reserve
+        |
+        | IMPORTANT:
+        | Total Distribution MUST be exactly equal to Prize Pool.
+        |
+        */
+
+            // Convert money into cents to avoid floating-point calculation errors
+            $toCents = fn($amount) => (int) round(
+                (float) ($amount ?? 0) * 100
+            );
+
+            $prizePool = $toCents($request->prize_pool);
+
+            $winnerPrize = $toCents($request->winner_prize);
+
+            $secondPrize = $toCents($request->second_prize);
+
+            $thirdPrize = $toCents($request->third_prize);
+
+            $perKillPrize = $toCents($request->per_kill_prize);
+
+            $maxSlots = (int) $request->max_slots;
+
+            // Maximum amount reserved for kill rewards
+            $maximumKillReserve = $perKillPrize * $maxSlots;
+
+            // Calculate total prize distribution
+            $totalDistribution =
+                $winnerPrize +
+                $secondPrize +
+                $thirdPrize +
+                $maximumKillReserve;
+
+            /*
+        |--------------------------------------------------------------------------
+        | 3. Exact Prize Pool Matching
+        |--------------------------------------------------------------------------
+        */
+
+            if ($totalDistribution !== $prizePool) {
+
+                $difference = abs($prizePool - $totalDistribution);
+
+                $differenceAmount = number_format($difference / 100, 2);
+
+                if ($totalDistribution > $prizePool) {
+
+                    $validator->errors()->add(
+                        'prize_pool',
+                        "Your prize distribution exceeds the prize pool by ৳{$differenceAmount}. Please reduce the prize amounts."
+                    );
+                } else {
+
+                    $validator->errors()->add(
+                        'prize_pool',
+                        "Your prize distribution is ৳{$differenceAmount} less than the prize pool. Please allocate the remaining amount."
+                    );
+                }
+            }
         });
 
-        // 4. Validation failed
+        return $validator;
+    }
+
+    public function store(Request $request)
+    {
+        $validator = $this->validateTournamentData($request);
+
         if ($validator->fails()) {
             return redirect()->back()
                 ->withErrors($validator)
                 ->withInput();
         }
 
-        // 5. Get validated data
         $validated = $validator->validated();
 
-        // 6. Create tournament
-        $tournament = new Tournament();
+        DB::transaction(function () use ($validated) {
 
+            $tournament = new Tournament();
 
-        $accountId = strtoupper(Str::random(6));
-        $tournament->user_id = Auth::id();
-        $tournament->account_id = $accountId;
-        $tournament->title = $validated['title'];
-        $tournament->slug = Str::slug($validated['title']) . '-' . uniqid();
+            $tournament->user_id = Auth::id();
 
-        $tournament->game = $validated['game'] ?? 'Free Fire';
-        $tournament->mode = $validated['mode'];
-        $tournament->map_mode = $validated['map_mode'] ?? null;
+            $tournament->account_id = strtoupper(Str::random(6));
 
-        $tournament->entry_fee = $validated['entry_fee'];
-        $tournament->prize_pool = $validated['prize_pool'];
-        $tournament->max_slots = $validated['max_slots'];
+            $tournament->title = $validated['title'];
 
-        // Initial registration count
-        $tournament->filled_slots = 0;
+            $tournament->slug = Str::slug($validated['title'])
+                . '-' . uniqid();
 
-        $tournament->start_at = $validated['start_at'] ?? null;
-        $tournament->registration_deadline = $validated['registration_deadline'] ?? null;
+            $tournament->game = $validated['game'] ?? 'Free Fire';
 
-        $tournament->check_in_opens_at = $validated['check_in_opens_at'] ?? null;
-        $tournament->check_in_closes_at = $validated['check_in_closes_at'] ?? null;
+            $tournament->mode = $validated['mode'];
 
-        // Initial status
-        $tournament->status = $validated['status'];
+            $tournament->map_mode = $validated['map_mode'] ?? null;
 
-        $tournament->description = $validated['description'] ?? null;
-        $tournament->rules = $validated['rules'] ?? null;
+            $tournament->total_match = $validated['total_match'];
 
-        // 7. Save
-        $tournament->save();
+            /*
+        |--------------------------------------------------------------------------
+        | Financial Information
+        |--------------------------------------------------------------------------
+        */
 
-        // 8. Redirect
-        return redirect()->back()->with('success', 'Tournament created successfully!');
+            $tournament->entry_fee = $validated['entry_fee'];
+
+            $tournament->prize_pool = $validated['prize_pool'];
+
+            /*
+        |--------------------------------------------------------------------------
+        | Prize Distribution
+        |--------------------------------------------------------------------------
+        */
+
+            $tournament->winner_prize = $validated['winner_prize'];
+
+            $tournament->second_prize = $validated['second_prize'] ?? 0;
+
+            $tournament->third_prize = $validated['third_prize'] ?? 0;
+
+            $tournament->per_kill_prize = $validated['per_kill_prize'] ?? 0;
+
+            /*
+        |--------------------------------------------------------------------------
+        | Slot Information
+        |--------------------------------------------------------------------------
+        */
+
+            $tournament->max_slots = $validated['max_slots'];
+
+            $tournament->filled_slots = 0;
+
+            $tournament->reserved_slots = 0;
+
+            /*
+        |--------------------------------------------------------------------------
+        | Schedule
+        |--------------------------------------------------------------------------
+        */
+
+            $tournament->start_at = $validated['start_at'] ?? null;
+
+            $tournament->registration_deadline =
+                $validated['registration_deadline'] ?? null;
+
+            $tournament->check_in_opens_at =
+                $validated['check_in_opens_at'] ?? null;
+
+            $tournament->check_in_closes_at =
+                $validated['check_in_closes_at'] ?? null;
+
+            /*
+        |--------------------------------------------------------------------------
+        | Status
+        |--------------------------------------------------------------------------
+        */
+
+            $tournament->status = $validated['status'];
+
+            /*
+        |--------------------------------------------------------------------------
+        | Description & Rules
+        |--------------------------------------------------------------------------
+        */
+
+            $tournament->description = $validated['description'] ?? null;
+
+            $tournament->rules = $validated['rules'] ?? null;
+
+            $tournament->save();
+        });
+
+        return redirect()->back()
+            ->with('success', 'Tournament created successfully!');
     }
+
 
     public function show(string $slug)
     {
-        $match = Tournament::where('slug', $slug)
+        $match = Tournament::where('slug', $slug)->where('user_id', Auth::id())
             ->firstOrFail();
 
         return view('organizer.tournaments.visit', compact(
@@ -225,7 +399,7 @@ class TournamentController extends Controller
         $tournament = Tournament::where(
             'account_id',
             $account_id
-        )->firstOrFail();
+        )->where('user_id', Auth::id())->firstOrFail();
 
         $totalTournaments = Tournament::count();
 
@@ -236,153 +410,38 @@ class TournamentController extends Controller
         $totalEarnings = Payment::where('status', 'completed')
             ->whereNotNull('tournament_id')
             ->sum(DB::raw('amount * 0.10'));
-
+        $isEdit = true;
         return view('organizer.match-maker.edit', compact(
             'tournament',
             'totalTournaments',
             'totalPlayers',
             'totalPrizePool',
-            'totalEarnings'
+            'totalEarnings',
+            'isEdit',
         ));
     }
+
 
 
     public function change(Request $request, string $account_id)
     {
         /*
     |--------------------------------------------------------------------------
-    | 1. Find Tournament By Account ID
+    | 1. Find Tournament
     |--------------------------------------------------------------------------
     */
 
-        $tournament = Tournament::where(
-            'account_id',
-            $account_id
-        )->firstOrFail();
+        $tournament = Tournament::where('account_id', $account_id)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
 
         /*
     |--------------------------------------------------------------------------
-    | 2. Validation Rules
+    | 2. Validation
     |--------------------------------------------------------------------------
     */
 
-        $rules = [
-            'title' => 'required|string|max:255',
-
-            'game' => 'nullable|string|max:255',
-
-            'mode' => 'required|in:Solo,Duo,Squad',
-
-            'map_mode' => 'nullable|in:Bermuda,Purgatory,Kalahari,NeXTerra,Solara,Alpine,Bermuda Remastered,Random',
-
-            'entry_fee' => 'required|numeric|min:0',
-
-            'prize_pool' => 'required|numeric|min:0',
-
-            'max_slots' => 'required|integer|min:1',
-
-            'start_at' => 'nullable|date',
-
-            'registration_deadline' => 'nullable|date',
-
-            'check_in_opens_at' => 'nullable|date',
-
-            'check_in_closes_at' => 'nullable|date',
-
-            'status' => 'required|in:draft,upcoming,ongoing,completed,cancelled,weekend',
-
-            'description' => 'nullable|string',
-
-            'rules' => 'nullable|string',
-        ];
-
-        $validator = Validator::make(
-            $request->all(),
-            $rules
-        );
-
-        /*
-    |--------------------------------------------------------------------------
-    | 3. Custom Date Validation
-    |--------------------------------------------------------------------------
-    */
-
-        $validator->after(function ($validator) use ($request) {
-
-            if ($validator->errors()->isNotEmpty()) {
-                return;
-            }
-
-            $startAt = $request->start_at;
-
-            $deadline = $request->registration_deadline;
-
-            $checkInOpen = $request->check_in_opens_at;
-
-            $checkInClose = $request->check_in_closes_at;
-
-            // Registration deadline before tournament start
-            if ($deadline && $startAt) {
-
-                if (
-                    Carbon::parse($deadline)
-                    ->greaterThanOrEqualTo(Carbon::parse($startAt))
-                ) {
-                    $validator->errors()->add(
-                        'registration_deadline',
-                        'Registration deadline must be before tournament start.'
-                    );
-                }
-            }
-
-            // Check-in opening before closing
-            if ($checkInOpen && $checkInClose) {
-
-                if (
-                    Carbon::parse($checkInOpen)
-                    ->greaterThanOrEqualTo(Carbon::parse($checkInClose))
-                ) {
-                    $validator->errors()->add(
-                        'check_in_closes_at',
-                        'Check-in closing time must be after opening time.'
-                    );
-                }
-            }
-
-            // Check-in closing before tournament start
-            if ($checkInClose && $startAt) {
-
-                if (
-                    Carbon::parse($checkInClose)
-                    ->greaterThanOrEqualTo(Carbon::parse($startAt))
-                ) {
-                    $validator->errors()->add(
-                        'check_in_closes_at',
-                        'Check-in must close before tournament starts.'
-                    );
-                }
-            }
-
-            // Registration deadline before check-in opens
-            if ($deadline && $checkInOpen) {
-
-                if (
-                    Carbon::parse($deadline)
-                    ->greaterThan(Carbon::parse($checkInOpen))
-                ) {
-                    $validator->errors()->add(
-                        'check_in_opens_at',
-                        'Check-in cannot open before registration closes.'
-                    );
-                }
-            }
-        });
-
-        /*
-    |--------------------------------------------------------------------------
-    | 4. Validation Failed
-    |--------------------------------------------------------------------------
-    */
+        $validator = $this->validateTournamentData($request);
 
         if ($validator->fails()) {
 
@@ -395,23 +454,26 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | 5. Prevent Reducing Slots
+    | 3. Prevent Reducing Maximum Slots
     |--------------------------------------------------------------------------
     */
 
-        if ($validated['max_slots'] < $tournament->filled_slots) {
+        $minimumSlots = $tournament->filled_slots
+            + $tournament->reserved_slots;
+
+        if ($validated['max_slots'] < $minimumSlots) {
 
             return redirect()->back()
                 ->withErrors([
-                    'max_slots' => 'Maximum slots cannot be less than currently registered players (' .
-                        $tournament->filled_slots . ').'
+                    'max_slots' => 'Maximum slots cannot be less than currently filled and reserved slots (' .
+                        $minimumSlots . ').'
                 ])
                 ->withInput();
         }
 
         /*
     |--------------------------------------------------------------------------
-    | 6. Update Slug If Title Changes
+    | 4. Update Slug
     |--------------------------------------------------------------------------
     */
 
@@ -423,7 +485,7 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | 7. Update Tournament Information
+    | 5. Basic Information
     |--------------------------------------------------------------------------
     */
 
@@ -435,19 +497,35 @@ class TournamentController extends Controller
 
         $tournament->map_mode = $validated['map_mode'] ?? null;
 
+        $tournament->total_match = $validated['total_match'];
+
         /*
     |--------------------------------------------------------------------------
-    | 8. Financial Information
+    | 6. Financial Information
     |--------------------------------------------------------------------------
     */
 
-        $tournament->entry_fee = $validated['entry_fee'];
+        // $tournament->entry_fee = $validated['entry_fee'];
 
-        $tournament->prize_pool = $validated['prize_pool'];
+        // $tournament->prize_pool = $validated['prize_pool'];
 
         /*
     |--------------------------------------------------------------------------
-    | 9. Slot Information
+    | 7. Prize Distribution
+    |--------------------------------------------------------------------------
+    */
+
+        // $tournament->winner_prize = $validated['winner_prize'];
+
+        // $tournament->second_prize = $validated['second_prize'] ?? 0;
+
+        // $tournament->third_prize = $validated['third_prize'] ?? 0;
+
+        // $tournament->per_kill_prize = $validated['per_kill_prize'] ?? 0;
+
+        /*
+    |--------------------------------------------------------------------------
+    | 8. Slot Information
     |--------------------------------------------------------------------------
     */
 
@@ -458,7 +536,7 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | 10. Tournament Schedule
+    | 9. Schedule
     |--------------------------------------------------------------------------
     */
 
@@ -475,7 +553,7 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | 11. Status
+    | 10. Status
     |--------------------------------------------------------------------------
     */
 
@@ -483,7 +561,7 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | 12. Description And Rules
+    | 11. Description & Rules
     |--------------------------------------------------------------------------
     */
 
@@ -493,30 +571,17 @@ class TournamentController extends Controller
 
         /*
     |--------------------------------------------------------------------------
-    | IMPORTANT
+    | IMPORTANT: Do not change these fields
     |--------------------------------------------------------------------------
     |
-    | Do not change:
-    | - account_id
-    | - user_id
-    | - filled_slots
-    | - reserved_slots
+    | account_id
+    | user_id
+    | filled_slots
+    | reserved_slots
     |
-    */
-
-        /*
-    |--------------------------------------------------------------------------
-    | 13. Save Tournament
-    |--------------------------------------------------------------------------
     */
 
         $tournament->save();
-
-        /*
-    |--------------------------------------------------------------------------
-    | 14. Redirect
-    |--------------------------------------------------------------------------
-    */
 
         return redirect()
             ->route('admin.change', [
@@ -524,6 +589,7 @@ class TournamentController extends Controller
             ])
             ->with('success', 'Tournament updated successfully!');
     }
+
 
 
     public function delete($account_id)
@@ -538,128 +604,125 @@ class TournamentController extends Controller
 
 
 
-public function checkIn(string $account_id)
-{
-    $user = Auth::user();
+    public function checkIn(string $account_id)
+    {
+        $user = Auth::user();
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | 1. Find Tournament By Account ID
     |--------------------------------------------------------------------------
     */
 
-    $tournament = Tournament::where(
-        'account_id',
-        $account_id
-    )->firstOrFail();
+        $tournament = Tournament::where(
+            'account_id',
+            $account_id
+        )->firstOrFail();
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | 2. Check Check-in Schedule
     |--------------------------------------------------------------------------
     */
 
-    if (
-        !$tournament->check_in_opens_at ||
-        !$tournament->check_in_closes_at
-    ) {
-        return back()->with(
-            'error',
-            'Check-in time is not available.'
-        );
-    }
+        if (
+            !$tournament->check_in_opens_at ||
+            !$tournament->check_in_closes_at
+        ) {
+            return back()->with(
+                'error',
+                'Check-in time is not available.'
+            );
+        }
 
-    $now = now();
+        $now = now();
 
-    if ($now->lt($tournament->check_in_opens_at)) {
-        return back()->with(
-            'error',
-            'Check-in has not started yet.'
-        );
-    }
+        if ($now->lt($tournament->check_in_opens_at)) {
+            return back()->with(
+                'error',
+                'Check-in has not started yet.'
+            );
+        }
 
-    if ($now->gte($tournament->check_in_closes_at)) {
-        return back()->with(
-            'error',
-            'Check-in time has expired.'
-        );
-    }
+        if ($now->gte($tournament->check_in_closes_at)) {
+            return back()->with(
+                'error',
+                'Check-in time has expired.'
+            );
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | 3. Find Eligible Registration
     |--------------------------------------------------------------------------
     */
 
-    $registration = TournamentRegistration::query()
-        ->where('tournament_id', $tournament->id)
-        ->where('status', 'approved')
-        ->where(function ($query) use ($user) {
+        $registration = TournamentRegistration::query()
+            ->where('tournament_id', $tournament->id)
+            ->where('status', 'approved')
+            ->where(function ($query) use ($user) {
 
-            // Solo registration
-            $query->where('user_id', $user->id)
+                // Solo registration
+                $query->where('user_id', $user->id)
 
-                // Team Captain registration
-                ->orWhereIn('team_id', function ($subQuery) use ($user) {
+                    // Team Captain registration
+                    ->orWhereIn('team_id', function ($subQuery) use ($user) {
 
-                    $subQuery->select('id')
-                        ->from('teams')
-                        ->where('captain_id', $user->id);
+                        $subQuery->select('id')
+                            ->from('teams')
+                            ->where('captain_id', $user->id);
+                    });
+            })
+            ->first();
 
-                });
+        if (!$registration) {
+            return back()->with(
+                'error',
+                'You are not eligible for check-in.'
+            );
+        }
 
-        })
-        ->first();
-
-    if (!$registration) {
-        return back()->with(
-            'error',
-            'You are not eligible for check-in.'
-        );
-    }
-
-    /*
+        /*
     |--------------------------------------------------------------------------
     | 4. Save Check-in
     |--------------------------------------------------------------------------
     */
 
-    $result = DB::transaction(function () use ($registration, $user) {
+        $result = DB::transaction(function () use ($registration, $user) {
 
-        $lockedRegistration = TournamentRegistration::query()
-            ->whereKey($registration->id)
-            ->lockForUpdate()
-            ->firstOrFail();
+            $lockedRegistration = TournamentRegistration::query()
+                ->whereKey($registration->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($lockedRegistration->checked_in_at) {
-            return false;
+            if ($lockedRegistration->checked_in_at) {
+                return false;
+            }
+
+            $lockedRegistration->checked_in_at = now();
+            $lockedRegistration->checked_in_by = $user->id;
+
+            $lockedRegistration->save();
+
+            return true;
+        });
+
+        if (!$result) {
+            return back()->with(
+                'error',
+                'You have already checked in.'
+            );
         }
 
-        $lockedRegistration->checked_in_at = now();
-        $lockedRegistration->checked_in_by = $user->id;
-
-        $lockedRegistration->save();
-
-        return true;
-    });
-
-    if (!$result) {
-        return back()->with(
-            'error',
-            'You have already checked in.'
-        );
-    }
-
-    /*
+        /*
     |--------------------------------------------------------------------------
     | 5. Success
     |--------------------------------------------------------------------------
     */
 
-    return back()->with(
-        'success',
-        'Check-in completed successfully!'
-    );
-}
-
+        return back()->with(
+            'success',
+            'Check-in completed successfully!'
+        );
+    }
 }

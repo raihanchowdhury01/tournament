@@ -4,56 +4,65 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 class MatchResult extends Model
 {
     protected $fillable = [
-        'account_id',
-        'tournament_id',
-        'tournament_account_id',
-        'tournament_title',
+
+        'tournament_match_id',
         'tournament_registration_id',
-        'team_id',
-        'team_account_id',
-        'team_name',
+
         'placement',
+
+        'kills',
+
         'placement_points',
-        'total_kills',
+
         'kill_points',
+
         'total_points',
+
+        'evidence_path',
+
         'status',
-        'submitted_by',
-        'approved_by',
-        'approved_at',
-        'winner',
+
+        'entered_by',
+
+        'submitted_at',
+
+        'reviewed_by',
+
+        'reviewed_at',
+
+        'review_note',
+
     ];
 
-    protected $casts = [
-        'approved_at' => 'datetime',
-    ];
-
-    protected static function booted(): void
+    protected function casts(): array
     {
-        static::creating(function ($result) {
-            if (!$result->account_id) {
-                $result->account_id = (string) Str::ulid();
-            }
-        });
+        return [
+
+            'placement' => 'integer',
+
+            'kills' => 'integer',
+
+            'placement_points' => 'integer',
+
+            'kill_points' => 'integer',
+
+            'total_points' => 'integer',
+
+            'submitted_at' => 'datetime',
+
+            'reviewed_at' => 'datetime',
+
+        ];
     }
 
-    public function getRouteKeyName(): string
-    {
-        return 'account_id';
-    }
-
-    public function tournament(): BelongsTo
-    {
-        return $this->belongsTo(Tournament::class);
-    }
-
-    public function tournamentMatch()
+    /**
+     * Match relationship.
+     */
+    public function tournamentMatch(): BelongsTo
     {
         return $this->belongsTo(
             TournamentMatch::class,
@@ -61,48 +70,36 @@ class MatchResult extends Model
         );
     }
 
-    public function registration(): BelongsTo
+    /**
+     * Team registration relationship.
+     */
+    public function tournamentRegistration(): BelongsTo
     {
         return $this->belongsTo(
             TournamentRegistration::class,
-            'tournament_registration_id',
-            'id'
+            'tournament_registration_id'
         );
     }
 
-    public function team(): BelongsTo
+    /**
+     * User who entered the result.
+     */
+    public function enteredBy(): BelongsTo
     {
-        return $this->belongsTo(Team::class);
-    }
-
-    public function players(): HasMany
-    {
-        return $this->hasMany(
-            MatchResultPlayer::class,
-            'match_result_id'
+        return $this->belongsTo(
+            User::class,
+            'entered_by'
         );
     }
 
-    public function submitter(): BelongsTo
+    /**
+     * Admin who reviewed the result.
+     */
+    public function reviewedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'submitted_by');
-    }
-
-    public function approver(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'approved_by');
-    }
-
-    public function images(): HasMany
-    {
-        return $this->hasMany(MatchResultImage::class);
-    }
-
-    public function fields()
-    {
-        return $this->hasMany(
-            MatchResultField::class,
-            'match_result_id'
+        return $this->belongsTo(
+            User::class,
+            'reviewed_by'
         );
     }
 }

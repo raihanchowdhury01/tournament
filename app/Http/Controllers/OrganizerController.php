@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MatchResult;
 use App\Models\Organizer;
 use App\Models\Payment;
 use App\Models\Tournament;
+use App\Models\TournamentRegistration;
+use App\Models\TournamentRegistrationPlayer;
 use App\Models\User;
 use App\Models\UserSubscription;
 use Illuminate\Http\Request;
@@ -36,6 +39,130 @@ class OrganizerController extends Controller
     public function organizerVerify()
     {
         return view('organizer.application');
+    }
+
+
+    public function adminProfile()
+    {
+        $organizerId = Auth::id();
+
+        $user = Auth::user();
+
+        // Only tournaments created by the logged-in organizer
+        $tournaments = Tournament::where('user_id', $organizerId)
+            ->latest()
+            ->paginate(10);
+
+        // Organizer's tournament IDs
+        $tournamentIds = Tournament::where('user_id', $organizerId)
+            ->select('id');
+
+        // Total registrations
+        $totalRegistrations = TournamentRegistration::whereIn(
+            'tournament_id',
+            $tournamentIds
+        )->count();
+
+        // Total unique players
+        $totalPlayers = TournamentRegistrationPlayer::query()
+            ->join(
+                'tournament_registrations as tr',
+                'tournament_registration_players.tournament_registration_id',
+                '=',
+                'tr.id'
+            )
+            ->join('tournaments as t', 'tr.tournament_id', '=', 't.id')
+            ->where('t.user_id', $organizerId)
+            ->distinct()
+            ->count('tournament_registration_players.user_id');
+
+        // Total unique registered teams
+        $totalTeams = TournamentRegistration::whereIn(
+            'tournament_id',
+            $tournamentIds
+        )
+            ->whereNotNull('team_id')
+            ->distinct()
+            ->count('team_id');
+
+        /*
+    |--------------------------------------------------------------------------
+    | Tournament Result Approval
+    |--------------------------------------------------------------------------
+    */
+
+        // Organizer's tournaments that have at least one approved result
+        $approvedTournamentIds = MatchResult::query()
+            ->whereIn('tournament_id', $tournamentIds)
+            ->where('status', 'approved')
+            ->select('tournament_id')
+            ->distinct();
+
+        /*
+    |--------------------------------------------------------------------------
+    | Pending Result Payments
+    |--------------------------------------------------------------------------
+    */
+
+        // Payments from organizer's tournaments
+        // where no approved match result exists.
+        // Only successfully completed payments are included.
+        $pendingPayments = Payment::query()
+            ->whereIn('tournament_id', $tournamentIds)
+            ->whereNotIn('tournament_id', $approvedTournamentIds)
+            ->where('status', 'completed')
+            ->sum('amount');
+
+        /*
+    |--------------------------------------------------------------------------
+    | Total Earnings
+    |--------------------------------------------------------------------------
+    */
+
+        // Completed payments from tournaments
+        // that have an approved match result.
+        $totalRevenue = Payment::query()
+            ->whereIn('tournament_id', $tournamentIds)
+            ->whereIn('tournament_id', $approvedTournamentIds)
+            ->where('status', 'completed')
+            ->sum('amount');
+
+        /*
+    |--------------------------------------------------------------------------
+    | Published Results
+    |--------------------------------------------------------------------------
+    */
+
+        $publishedResults = MatchResult::query()
+            ->whereIn('tournament_id', $tournamentIds)
+            ->where('status', 'approved')
+            ->count();
+
+        /*
+    |--------------------------------------------------------------------------
+    | Dashboard Statistics
+    |--------------------------------------------------------------------------
+    */
+
+        $stats = [
+            'tournaments' => $tournaments->total(),
+            'registrations' => $totalRegistrations,
+            'players' => $totalPlayers,
+            'teams' => $totalTeams,
+            'pending_payments' => $pendingPayments,
+            'revenue' => $totalRevenue,
+            'results' => $publishedResults,
+        ];
+
+        $tournament = Tournament::where('account_id', $organizerId)
+    ->latest()
+    ->get();
+        return view('organizer.match-maker.home', compact(
+            'user',
+            'tournaments',
+            'tournament',
+            'stats'
+        ));
     }
 
     /**
@@ -203,11 +330,6 @@ class OrganizerController extends Controller
     }
 
 
-    public function adminProfile()
-    {
-        $tournaments = Tournament::where('user_id', Auth::id())->latest()->paginate(10);
-        return view('organizer.match-maker.home', compact('tournaments'));
-    }
 
     public function matchRanking(Request $request): View
     {

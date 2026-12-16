@@ -13,6 +13,7 @@ class Payment extends Model
         'team_id',
         'subscription_plan_id',
         'tournament_id',
+        'payment_type',
         'slot_reserved',
         'registration_status',
         'amount',
@@ -22,6 +23,7 @@ class Payment extends Model
         'merchant_invoice_number',
         'status',
         'paid_at',
+        'wallet_credited_at',
         'gateway_response',
         'payer_account',
         'payer_name',
@@ -33,6 +35,7 @@ class Payment extends Model
             'slot_reserved' => 'boolean',
             'gateway_response' => 'array',
             'paid_at' => 'datetime',
+            'wallet_credited_at' => 'datetime',
             'amount' => 'decimal:2',
         ];
     }
