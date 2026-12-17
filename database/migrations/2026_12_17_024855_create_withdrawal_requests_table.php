@@ -48,6 +48,8 @@ return new class extends Migration
                 'approved',
                 'rejected',
                 'paid',
+                'failed',
+                'payout_unknown',
             ])->default('pending');
 
             // Admin information
@@ -60,7 +62,17 @@ return new class extends Migration
 
             // Payment reference
             $table->string('payment_reference')->nullable();
-
+            $table->string('payout_id', 100)
+                ->nullable()
+                ->unique();
+            $table->string('bkash_transaction_id', 100)
+                ->nullable()
+                ->unique();
+            $table->text('failure_reason')->nullable();
+            $table->json('gateway_response')
+                ->nullable();
+            $table->timestamp('payout_attempted_at')
+                ->nullable();
             // Important timestamps
             $table->timestamp('processed_at')->nullable();
             $table->timestamp('paid_at')->nullable();
@@ -69,7 +81,6 @@ return new class extends Migration
 
             $table->index(['wallet_id', 'status']);
             $table->index(['status', 'created_at']);
-
         });
     }
 

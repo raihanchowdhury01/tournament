@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Foundation\Auth\User;
+
 class WithdrawalRequest extends Model
 {
     protected $fillable = [
@@ -21,6 +21,11 @@ class WithdrawalRequest extends Model
         'processed_by',
         'admin_remarks',
         'payment_reference',
+        'payout_id',
+        'bkash_transaction_id',
+        'failure_reason',
+        'gateway_response',
+        'payout_attempted_at',
         'processed_at',
         'paid_at',
     ];
@@ -29,6 +34,8 @@ class WithdrawalRequest extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'gateway_response' => 'array',
+            'payout_attempted_at' => 'datetime',
             'processed_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
@@ -41,6 +48,16 @@ class WithdrawalRequest extends Model
 
     public function processor(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'processed_by');
+        return $this->belongsTo(\App\Models\User::class, 'processed_by');
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->status === 'paid';
     }
 }

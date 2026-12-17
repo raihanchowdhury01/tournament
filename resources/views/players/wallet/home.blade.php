@@ -7,6 +7,26 @@
 
     <div class="container-fluid">
 
+        <form action="{{ route('player.wallet.deposit.store') }}"
+      method="POST">
+
+    @csrf
+
+    <input type="number"
+           name="amount"
+           min="1"
+           max="100000"
+           step="0.01"
+           class="form-control"
+           placeholder="Enter amount"
+           required>
+
+    <button type="submit" class="btn btn-primary">
+        Continue to bKash
+    </button>
+
+</form>
+
         {{-- PAGE HEADER --}}
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
 
@@ -26,7 +46,6 @@
             </span>
 
         </div>
-
 
         {{-- BALANCE CARDS --}}
         <div class="row g-3 mb-4">

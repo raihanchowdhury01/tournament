@@ -8,7 +8,7 @@ use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentRegistration;
 use App\Models\UserSubscription;
-
+use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +103,7 @@ class BkashTokenizePaymentController extends Controller
 
                         'subscription_plan_id' => $plan->id,
                         'tournament_id' => null,
+                        'payment_type' => 'subscription',
 
                         'amount' => $plan->price,
                         'payment_method' => 'bkash',
@@ -282,6 +283,7 @@ class BkashTokenizePaymentController extends Controller
 
                     'subscription_plan_id' => null,
                     'tournament_id' => $tournament->id,
+                    'payment_type' => 'tournament',
 
                     'amount' => $amount,
                     'payment_method' => 'bkash',
@@ -442,6 +444,405 @@ class BkashTokenizePaymentController extends Controller
 
 
 
+    /**
+     * Create bKash payment for wallet deposit.
+     */
+    public function createWalletDeposit(Request $request)
+    {
+        $validated = $request->validate([
+            'amount' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'min:1',
+                'max:100000',
+            ],
+        ]);
+
+        $user = Auth::user();
+
+        $invoice = 'RFF-WALLET-' . strtoupper(Str::random(18));
+
+        $payment = null;
+
+        try {
+
+            // 1. Create pending wallet deposit payment.
+            $payment = DB::transaction(function () use (
+                $user,
+                $validated,
+                $invoice
+            ) {
+                return Payment::create([
+                    'user_id' => $user->id,
+
+                    'team_id' => null,
+                    'subscription_plan_id' => null,
+                    'tournament_id' => null,
+
+                    'payment_type' => 'wallet_deposit',
+
+                    'amount' => number_format(
+                        (float) $validated['amount'],
+                        2,
+                        '.',
+                        ''
+                    ),
+
+                    'payment_method' => 'bkash',
+
+                    'merchant_invoice_number' => $invoice,
+
+                    'status' => 'pending',
+
+                    'slot_reserved' => false,
+                    'registration_status' => null,
+                ]);
+            }, 3);
+
+            // 2. Initialize bKash payment.
+            $paymentRequest = [
+                'mode' => '0011',
+
+                'payerReference' => $payment->merchant_invoice_number,
+
+                'intent' => 'sale',
+                'currency' => 'BDT',
+
+                'amount' => number_format(
+                    (float) $payment->amount,
+                    2,
+                    '.',
+                    ''
+                ),
+
+                'merchantInvoiceNumber' =>
+                $payment->merchant_invoice_number,
+
+                'callbackURL' => config('bkash.callbackURL'),
+            ];
+
+            $response = BkashPaymentTokenize::cPayment(
+                json_encode($paymentRequest)
+            );
+
+            if (
+                !is_array($response) ||
+                empty($response['bkashURL']) ||
+                empty($response['paymentID'])
+            ) {
+                throw new \RuntimeException(
+                    'Invalid bKash payment initialization response.'
+                );
+            }
+
+            // 3. Save bKash payment information.
+            $payment->forceFill([
+                'bkash_payment_id' => $response['paymentID'],
+                'gateway_response' => $response,
+            ])->save();
+
+            return redirect()->away($response['bkashURL']);
+        } catch (Throwable $e) {
+
+            // 4. Mark payment failed if initialization failed.
+            if ($payment) {
+                try {
+                    Payment::whereKey($payment->id)
+                        ->where('status', 'pending')
+                        ->update([
+                            'status' => 'failed',
+                        ]);
+                } catch (Throwable $updateException) {
+
+                    Log::critical(
+                        'Wallet deposit failure status update failed',
+                        [
+                            'payment_id' => $payment->id,
+                            'error' => $updateException->getMessage(),
+                        ]
+                    );
+                }
+            }
+
+            Log::error('Wallet deposit initialization failed', [
+                'user_id' => $user->id,
+                'payment_id' => $payment?->id,
+                'invoice' => $invoice,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with(
+                'error',
+                'Wallet deposit initialization failed. Please try again.'
+            );
+        }
+    }
+
+
+
+    /**
+     * Process and verify bKash wallet deposit callback.
+     */
+    private function processWalletDepositCallback(
+        Request $request,
+        Payment $payment
+    ) {
+        $paymentID = $request->query('paymentID');
+        $callbackStatus = $request->query('status');
+
+        // Already credited.
+        if ($payment->wallet_credited_at !== null) {
+            return redirect()
+                ->route('player.wallet.index')
+                ->with(
+                    'success',
+                    'Your wallet deposit has already been credited.'
+                );
+        }
+
+        if ($payment->status !== 'pending') {
+            return redirect()
+                ->route('player.wallet.index')
+                ->with(
+                    'error',
+                    'This wallet deposit is no longer pending.'
+                );
+        }
+
+        try {
+
+            // 1. Verify payment with bKash.
+            if ($callbackStatus === 'success') {
+
+                $response = BkashPaymentTokenize::executePayment(
+                    $paymentID
+                );
+
+                if (
+                    !is_array($response) ||
+                    ($response['statusCode'] ?? null) !== '0000' ||
+                    ($response['transactionStatus'] ?? null) !== 'Completed'
+                ) {
+                    $response = BkashPaymentTokenize::queryPayment(
+                        $paymentID
+                    );
+                }
+            } else {
+
+                $response = BkashPaymentTokenize::queryPayment(
+                    $paymentID
+                );
+            }
+
+            if (!is_array($response)) {
+                throw new \RuntimeException(
+                    'Invalid bKash verification response.'
+                );
+            }
+
+            // 2. Handle confirmed failure.
+            $gatewayStatus = strtolower(
+                (string) ($response['transactionStatus'] ?? '')
+            );
+
+            if (in_array($gatewayStatus, [
+                'failed',
+                'declined',
+                'cancelled',
+                'canceled',
+            ], true)) {
+
+                DB::transaction(function () use ($payment, $response) {
+
+                    $lockedPayment = Payment::whereKey($payment->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if (
+                        $lockedPayment->status === 'pending' &&
+                        $lockedPayment->wallet_credited_at === null
+                    ) {
+                        $lockedPayment->update([
+                            'status' => 'failed',
+                            'gateway_response' => $response,
+                        ]);
+                    }
+                }, 3);
+
+                return redirect()
+                    ->route('player.wallet.index')
+                    ->with(
+                        'error',
+                        'Wallet deposit failed or was cancelled.'
+                    );
+            }
+
+            // 3. Verify successful payment.
+            if (
+                ($response['statusCode'] ?? null) !== '0000' ||
+                ($response['transactionStatus'] ?? null) !== 'Completed' ||
+                ($response['paymentID'] ?? null) !== $paymentID ||
+                ($response['currency'] ?? null) !== 'BDT' ||
+                empty($response['trxID']) ||
+                !isset($response['amount'])
+            ) {
+                return redirect()
+                    ->route('player.wallet.index')
+                    ->with(
+                        'error',
+                        'Payment is not confirmed yet. Please check again later.'
+                    );
+            }
+
+            // 4. Verify amount.
+            if (!is_numeric($response['amount'])) {
+                throw new \RuntimeException(
+                    'Invalid bKash amount.'
+                );
+            }
+
+            $bkashAmount = number_format(
+                (float) $response['amount'],
+                2,
+                '.',
+                ''
+            );
+
+            $databaseAmount = number_format(
+                (float) $payment->amount,
+                2,
+                '.',
+                ''
+            );
+
+            if ($bkashAmount !== $databaseAmount) {
+
+                Log::critical('Wallet deposit amount mismatch', [
+                    'payment_id' => $payment->id,
+                    'database_amount' => $databaseAmount,
+                    'bkash_amount' => $bkashAmount,
+                ]);
+
+                throw new \RuntimeException(
+                    'Wallet deposit amount mismatch.'
+                );
+            }
+
+            $trxID = trim((string) $response['trxID']);
+
+            $gatewayData = [
+                'statusCode' => $response['statusCode'],
+                'transactionStatus' => $response['transactionStatus'],
+                'paymentID' => $response['paymentID'],
+                'trxID' => $trxID,
+                'amount' => $response['amount'],
+                'currency' => $response['currency'],
+                'payerAccount' => $response['payerAccount'] ?? null,
+                'customerName' => $response['customerName'] ?? null,
+            ];
+
+            // 5. Atomically credit wallet and complete payment.
+            DB::transaction(function () use (
+                $payment,
+                $trxID,
+                $gatewayData
+            ) {
+
+                $lockedPayment = Payment::whereKey($payment->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Prevent duplicate credit.
+                if ($lockedPayment->wallet_credited_at !== null) {
+                    return;
+                }
+
+                if ($lockedPayment->status !== 'pending') {
+                    throw new \RuntimeException(
+                        'Wallet deposit is no longer pending.'
+                    );
+                }
+
+                if (
+                    $lockedPayment->payment_type !== 'wallet_deposit' ||
+                    $lockedPayment->subscription_plan_id !== null ||
+                    $lockedPayment->tournament_id !== null
+                ) {
+                    throw new \RuntimeException(
+                        'Invalid wallet deposit payment information.'
+                    );
+                }
+
+                if (
+                    (string) $lockedPayment->bkash_payment_id !==
+                    (string) $gatewayData['paymentID']
+                ) {
+                    throw new \RuntimeException(
+                        'bKash payment ID mismatch.'
+                    );
+                }
+
+                // Credit wallet.
+                app(WalletService::class)->credit(
+                    user: $lockedPayment->user,
+                    amount: $lockedPayment->amount,
+                    type: 'deposit',
+                    description: 'Wallet deposit via bKash',
+                    transactionId: 'WDP-' . $lockedPayment->id,
+                    options: [
+                        'payment_id' => $lockedPayment->id,
+
+                        'reference' => $trxID,
+
+                        'metadata' => [
+                            'payment_method' => 'bkash',
+                            'bkash_payment_id' =>
+                            $gatewayData['paymentID'],
+                            'bkash_trx_id' => $trxID,
+                            'currency' => 'BDT',
+                        ],
+                    ]
+                );
+
+                // Mark payment completed.
+                $lockedPayment->update([
+                    'transaction_id' => $trxID,
+                    'status' => 'completed',
+                    'paid_at' => now(),
+                    'wallet_credited_at' => now(),
+                    'gateway_response' => $gatewayData,
+                ]);
+            }, 3);
+
+            return redirect()
+                ->route('player.wallet.index')
+                ->with(
+                    'success',
+                    'Wallet deposit successful! Your balance has been updated.'
+                );
+        } catch (Throwable $e) {
+
+            Log::error('Wallet deposit callback processing failed', [
+                'payment_id' => $payment->id,
+                'user_id' => $payment->user_id,
+                'bkash_payment_id' => $paymentID,
+                'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+            return redirect()
+                ->route('player.wallet.index')
+                ->with(
+                    'error',
+                    'Wallet deposit verification or processing failed. Please contact support.'
+                );
+        }
+    }
+
+
+
 
     /**
      * bKash callback.
@@ -487,6 +888,18 @@ class BkashTokenizePaymentController extends Controller
             ]);
 
             abort(404, 'Payment record not found.');
+        }
+
+        // =====================================================
+        // WALLET DEPOSIT CALLBACK
+        // =====================================================
+
+        if ($payment->payment_type === 'wallet_deposit') {
+
+            return $this->processWalletDepositCallback(
+                $request,
+                $payment
+            );
         }
 
         $hasPlan = $payment->subscription_plan_id !== null;

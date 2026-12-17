@@ -6,7 +6,6 @@ use App\Http\Controllers\Admin\AdminTournamentController;
 use App\Http\Controllers\BkashTokenizePaymentController;
 use App\Http\Controllers\Organizer\MatchResultController;
 use App\Http\Controllers\Organizer\TournamentController;
-use App\Http\Controllers\Organizer\TournamentRankingController;
 use App\Http\Controllers\Organizer\TournamentRoomController;
 use App\Http\Controllers\OrganizerController;
 use App\Http\Controllers\Player\PlayerLeaderboardController;
@@ -23,20 +22,15 @@ use App\Models\TournamentRegistration;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/welcome-pages', function () {
+Route::get('/welcome-pages/buy-one-get-one-free', function () {
     return view('welcome');
 });
-
 // GENERAL USER ROUTE LIST
-// home page route
+// navigation page route
 Route::get('/', [UserController::class, 'index'])->name('home.page');
-// about page route
 Route::get('website/about-page', [UserController::class, 'about'])->name('about.page');
-// leaderboard page route
 Route::get('player/tournaments', [UserController::class, 'tournament'])->name('tournament.page');
-
 Route::get('/tournament/{slug}/view', [TournamentController::class, 'show'])->name('show.page');
-
 Route::get('/dashboard', function () {
     $userId = Auth::id();
     $payments = Payment::where('user_id', Auth::id())->latest()->get();
@@ -95,7 +89,6 @@ Route::middleware('auth')->group(function () {
     // already register massage
     Route::get('register/massage', [UserController::class, 'registered'])->name('user.register');
 });
-
 // Subscription page route
 Route::get('/plan', [SubscriptionController::class, 'index'])->name('subscription.page');
 /*
@@ -157,20 +150,12 @@ Route::prefix("website")->middleware(['auth', 'owner'])->group(function () {
     )->name('admin.results.destroy');
 });
 /*
-    // ORGANIZER PAGE ROUTE LIST
-    */
+ ORGANIZER PAGE ROUTE LIST
+*/
 Route::get('/organizer/tournament-page', [OrganizerController::class, 'index'])->name('organizer.page');
 Route::get('/organizer/{account_id}/tournaments', [TournamentController::class, 'index'])->name('organizer.tournament.page');
-Route::get('player/leaderboard', [
-    PlayerLeaderboardController::class,
-    'index'
-])->name('leaderboard.index');
-
-Route::get('player/leaderboard/suggestions', [
-    PlayerLeaderboardController::class,
-    'suggestions'
-])->name('leaderboard.suggestions');
-
+Route::get('player/leaderboard', [PlayerLeaderboardController::class, 'index'])->name('leaderboard.index');
+Route::get('player/leaderboard/suggestions', [PlayerLeaderboardController::class, 'suggestions'])->name('leaderboard.suggestions');
 
 Route::prefix('tournament')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/organizer', [OrganizerController::class, 'adminProfile'])->name('admin.page');
@@ -200,101 +185,60 @@ Route::prefix('tournament')->middleware(['auth', 'admin'])->group(function () {
         [TournamentRoomController::class, 'store']
     )->name('organizer.tournament.room.store');
 });
-
 /*
-        |--------------------------------------------------------------------------
-        | Match Result Management
-        |--------------------------------------------------------------------------
-        */
-Route::prefix('organizer')->name('organizer.')->middleware(['auth', 'admin'])
-    ->group(function () {
-        Route::get(
-            '/results',
-            [MatchResultController::class, 'index']
-        )->name('results.index');
+|--------------------------------------------------------------------------
+| Match Result Management
+|--------------------------------------------------------------------------
+*/
+Route::prefix('organizer')->name('organizer.')->middleware(['auth', 'admin'])->group(function () {
+    Route::get('/results', [MatchResultController::class, 'index'])->name('results.index');
 
-        // Result creation
-        Route::get(
-            '/tournaments/{tournament:account_id}/results/create',
-            [MatchResultController::class, 'create']
-        )->name('results.create');
+    // Result creation
+    Route::get('/tournaments/{tournament:account_id}/results/create', [MatchResultController::class, 'create'])->name('results.create');
 
-        // Registered players / teams autocomplete
-        Route::get(
-            '/tournaments/{tournament:account_id}/results/players',
-            [MatchResultController::class, 'players']
-        )->name('results.players');
+    // Registered players / teams autocomplete
+    Route::get('/tournaments/{tournament:account_id}/results/players', [MatchResultController::class, 'players'])->name('results.players');
 
-        // Submit all results
-        Route::post(
-            '/tournaments/{tournament:account_id}/results',
-            [MatchResultController::class, 'store']
-        )->name('results.store');
+    // Submit all results
+    Route::post('/tournaments/{tournament:account_id}/results', [MatchResultController::class, 'store'])->name('results.store');
 
-        // Player Payment Mthod create route
-        });
-
-
+    // Player Payment Mthod create route
+});
 // Player Wallet Routes
-Route::middleware(['auth'])
-    ->prefix('player/wallet')
-    ->name('player.wallet.')
-    ->group(function () {
+Route::middleware(['auth'])->prefix('player/wallet')->name('player.wallet.')->group(function () {
 
-        Route::get('/', [WalletController::class, 'index'])
-            ->name('index');
+    Route::get('/', [WalletController::class, 'index'])->name('index');
+    Route::get('/transaction/{transactionId}', [WalletController::class, 'show'])->name('show');
+    Route::post('/deposit', [BkashTokenizePaymentController::class, 'createWalletDeposit'])->name('deposit.store');
+});
 
-        Route::get('/transaction/{transactionId}', [
-            WalletController::class,
-            'show'
-        ])->name('show');
-
-    });
-
-        
 Route::prefix('subscription')->middleware('auth')->group(function () {
 
     Route::get('/organizer/application', [OrganizerController::class, 'organizerVerify'])->name('organizer.application');
-
     Route::post('/organizer/application', [OrganizerController::class, 'store'])->name('organizer.application.store');
-
     // Check in and out
     Route::post('/tournament/{account_id}/check-in', [TournamentController::class, 'checkIn'])->name('tournament.checkin');
 });
 
 Route::middleware(['auth'])->prefix('dashboard')->name('dashboard.')->group(function () {
 
-    Route::get('/teams', [TeamController::class, 'index'])
-        ->name('teams.index');
-
-    Route::post('/teams', [TeamController::class, 'store'])
-        ->name('teams.store');
-
-    Route::get('/teams/search-player', [TeamController::class, 'searchPlayer'])
-        ->name('teams.search-player');
-
-    Route::post('/teams/{team}/members', [TeamController::class, 'addMember'])
-        ->name('teams.members.add');
-
-    Route::delete('/teams/{team}/members/{user}', [TeamController::class, 'removeMember'])
-        ->name('teams.members.remove');
-
-    Route::delete('/teams/{team}/leave', [TeamController::class, 'leave'])
-        ->name('teams.leave');
+    Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
+    Route::post('/teams', [TeamController::class, 'store'])->name('teams.store');
+    Route::get('/teams/search-player', [TeamController::class, 'searchPlayer'])->name('teams.search-player');
+    Route::post('/teams/{team}/members', [TeamController::class, 'addMember'])->name('teams.members.add');
+    Route::delete('/teams/{team}/members/{user}', [TeamController::class, 'removeMember'])->name('teams.members.remove');
+    Route::delete('/teams/{team}/leave', [TeamController::class, 'leave'])->name('teams.leave');
 });
-
-/*
-|--------------------------------------------------------------------------
-| bKash Subscription and Tournament Registration Payment Routes
-|--------------------------------------------------------------------------
-*/
-// Authenticated user routes
+    /*
+    |--------------------------------------------------------------------------
+    | bKash Subscription and Tournament Registration Payment Routes
+    |--------------------------------------------------------------------------
+    */
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Start subscription payment
     Route::post('/subscription/payment', [BkashTokenizePaymentController::class, 'createPayment'])->middleware('throttle:5,1')->name('subscription.payment');
     Route::post('/bkash/payment/create', [BkashTokenizePaymentController::class, 'createPayment'])->name('bkash.payment.create');
-
     // Subscription payment result
     Route::get('/subscription/result', [BkashTokenizePaymentController::class, 'result'])->name('subscription.result');
     Route::get('/tournament/result', [BkashTokenizePaymentController::class, 'tournamentResult'])->name('tournament.result');
@@ -302,7 +246,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // Public bKash callback
 // bKash must be able to access this route without login.
 Route::get('/bkash/callback', [BkashTokenizePaymentController::class, 'callBack'])->middleware('throttle:30,1')->name('bkash.callback');
-
 // // Payment search - authenticated users only
 Route::middleware(['auth'])->group(function () {
 
